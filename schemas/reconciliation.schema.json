@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reconciliation Collision Line (insights/reconciliation.jsonl)",
+  "type": "object",
+  "required": ["id", "title", "atom_ids", "apparent_tension", "separating_condition", "resolution_status", "discriminating_evidence"],
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "atom_ids": {"type": "array", "minItems": 2, "items": {"type": "string"}},
+    "apparent_tension": {"type": "string"},
+    "separating_condition": {"type": "string"},
+    "resolution_status": {"type": "string", "enum": ["scope_split", "conditional_split", "unresolved_conflict"]},
+    "discriminating_evidence": {"type": "string"},
+    "do_not_average": {"type": "string"}
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Timed Cue Map (corpus/transcripts/<id>.cues.json)",
+  "type": "object",
+  "required": ["schema_version", "source_id", "caption_type", "caption_lang", "raw_sha256", "clean_sha256", "cues"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0.0"},
+    "source_id": {"type": "string"},
+    "caption_type": {"type": "string", "enum": ["manual", "auto", "synthetic"]},
+    "caption_lang": {"type": "string"},
+    "raw_sha256": {"type": "string"},
+    "clean_sha256": {"type": "string"},
+    "body_char_offset": {"type": "integer", "minimum": 0},
+    "quality_flags": {"type": "array", "items": {"type": "string"}},
+    "cues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["cue_index", "start_sec", "end_sec", "text", "clean_char_start", "clean_char_end"],
+        "properties": {
+          "cue_index": {"type": "integer", "minimum": 0},
+          "start_sec": {"type": "number", "minimum": 0},
+          "end_sec": {"type": "number", "minimum": 0},
+          "text": {"type": "string"},
+          "clean_char_start": {"type": "integer", "minimum": 0},
+          "clean_char_end": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

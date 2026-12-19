@@ -1,0 +1,20 @@
+WEBVTT
+Kind: captions
+Language: en
+
+00:00:01.000 --> 00:00:05.000 align:start position:0%
+Welcome back before we begin today we cover readable field checklists.
+00:00:05.000 --> 00:00:05.010
+Welcome back before we begin today we cover readable field checklists.
+<00:00:05.010><c> Never publish an error banner without naming the next user action.</c>
+
+00:00:05.010 --> 00:00:11.000 align:start position:0%
+Never publish an error banner without naming the next user action.
+Look at this screen: the contrast ratio sits at 3.1:1 in the spoken script.
+
+00:00:11.000 --> 00:00:18.000 align:start position:0%
+Look at this screen: the contrast ratio sits at 3.1:1 in the spoken script.
+Wait, always verify the rendered indicator panel before shipping a release.
+
+00:00:18.000 --> 00:00:25.000 align:start position:0%
+Stop adding extra confirmation modals when an undo action reverses the edit safely.

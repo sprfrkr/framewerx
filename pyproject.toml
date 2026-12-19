@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "framewerx"
+version = "0.1.0"
+description = "Zero-dependency YouTube-to-decision-library compiler with verbatim quote anchoring, optional multimodal visual evidence, SQLite FTS5 retrieval, and agent-agnostic consumer contracts."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "framewerx contributors" }
+]
+keywords = [
+  "youtube",
+  "knowledge-base",
+  "sqlite",
+  "fts5",
+  "ai-agents",
+  "rag",
+  "decision-library",
+  "multimodal",
+  "yt-dlp",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Libraries",
+  "Topic :: Text Processing :: Indexing",
+]
+# Zero runtime Python dependencies by design (stdlib sqlite3 + json + argparse).
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/sprfrkr/framewerx"
+Repository = "https://github.com/sprfrkr/framewerx"
+Issues = "https://github.com/sprfrkr/framewerx/issues"
+
+[project.scripts]
+framewerx = "builder.__main__:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["builder*"]
+
+[tool.setuptools.package-data]
+builder = ["py.typed"]

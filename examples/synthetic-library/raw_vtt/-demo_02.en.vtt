@@ -1,0 +1,12 @@
+WEBVTT
+Kind: captions
+Language: en
+
+00:00:02.000 --> 00:00:09.000
+Host: Always run a dry-run preview before deleting records in a batch job.
+
+00:00:09.000 --> 00:00:17.000
+Guest: Skip the manual preview step when the queue uses idempotent staging tables with automatic rollback.
+
+00:00:17.000 --> 00:00:24.000
+Host: Good qualification — require manual preview only when deletes cannot be rolled back automatically.

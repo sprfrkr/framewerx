@@ -1,0 +1,2 @@
+{"from_id": "syn_overlap_01-001", "to_id": "syn_qual_02-001", "relation": "requires", "reason": "Cycle test A->B", "origin": "curated"}
+{"from_id": "syn_qual_02-001", "to_id": "syn_overlap_01-001", "relation": "requires", "reason": "Cycle test B->A", "origin": "curated"}

@@ -1,0 +1,15 @@
+---
+description: Rules for building, verifying, and updating standalone knowledge libraries with framewerx
+alwaysApply: true
+---
+
+# framewerx Workspace Rules
+
+Follow [`AGENTS.md`](../../AGENTS.md), [`Insights.md`](../../Insights.md), [`contracts/reference-contract.md`](../../contracts/reference-contract.md), and [`RUNBOOK.md`](../../RUNBOOK.md) for all builder edits and framework builds.
+
+- Keep `builder/` and `templates/query_atoms.py` strictly zero-dependency (Python 3 stdlib).
+- Use explicit timeouts on all subprocess/network calls and print `[stage] ...` progress lines.
+- Never hand-patch compiled outputs (`atoms.jsonl`, `atoms.db`, `taxonomy/map.md`, `manifest.json`).
+- Keep `quote` verbatim and separate from `visual_anchors[]`.
+- Keep `evaluations/` isolated from `prompts/`, `taxonomy/concepts.json`, `analysis/routes.json`, and query ranking.
+- Always stage inside `.build/<slug>/staged/`, verify (`verify`), and never publish `tmp_media/` or `tmp_sheets/`.

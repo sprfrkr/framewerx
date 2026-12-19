@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "synthetic-demo",
+  "notes": "Isolated synthetic evaluation fixture for CI and smoke testing. Never import entries from evaluations/ into prompts/, taxonomy/concepts.json, analysis/routes.json, or query_atoms.py.",
+  "positive_candidates": [
+    {
+      "id": "syn-pos-01",
+      "topic": "actionable-errors",
+      "editorial_status": "labeled",
+      "question": "Users hit an error notice and do not know how to proceed.",
+      "accepted_atom_ids": ["demo_01-001"],
+      "required_conflict_or_boundary_ids": []
+    },
+    {
+      "id": "syn-pos-02",
+      "topic": "spoken-vs-screen",
+      "editorial_status": "labeled",
+      "question": "The spoken number disagrees with the indicator panel on screen.",
+      "accepted_atom_ids": ["demo_01-002"],
+      "required_conflict_or_boundary_ids": []
+    },
+    {
+      "id": "syn-pos-03",
+      "topic": "reversible-modals",
+      "editorial_status": "labeled",
+      "question": "Should we remove a confirmation modal when undo reverses the change?",
+      "accepted_atom_ids": ["demo_01-003"],
+      "required_conflict_or_boundary_ids": []
+    },
+    {
+      "id": "syn-pos-04",
+      "topic": "batch-delete-safety",
+      "editorial_status": "labeled",
+      "question": "When can a batch delete job skip a manual dry-run preview?",
+      "accepted_atom_ids": ["-demo_02-001", "-demo_02-002"],
+      "required_conflict_or_boundary_ids": ["-demo_02-001", "-demo_02-002"]
+    }
+  ],
+  "negative_controls": [
+    {
+      "id": "syn-neg-01",
+      "category": "out_of_domain",
+      "question": "How do I tune sourdough starter hydration during winter fermentation?",
+      "expected_behavior": "Warn low-confidence lexical match and abstain from citing unrelated operational or UI claims."
+    }
+  ]
+}

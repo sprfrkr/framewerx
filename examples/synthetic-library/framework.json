@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "synthetic-demo",
+  "title": "Synthetic Visual & Text Demo Library",
+  "domain_description": "Self-contained offline demo showcasing framewerx rolling-caption cleanup, verbatim quote anchoring, visual keyframes, spoken-vs-screen discrepancy reconciliation, and leading-hyphen YouTube source IDs.",
+  "adapter": "local_transcripts",
+  "source_url": "https://example.com/framewerx-demo",
+  "channel_handle": "@framewerx-demo",
+  "channel_id": "UCFRAMEWERXDEMO00000001",
+  "include_tabs": ["videos"],
+  "window": {
+    "mode": "all",
+    "days": null,
+    "as_of_utc": "2026-12-19T12:00:00Z",
+    "since_utc": null,
+    "until_utc": null,
+    "inclusive_start": true,
+    "exclusive_end": false
+  },
+  "caption_policy": {
+    "languages": ["en"],
+    "prefer_manual": true,
+    "allow_auto_captions": true,
+    "allow_auto_translations": false
+  },
+  "visual_policy": {
+    "mode": "storyboard_plus_keyframes",
+    "cue_terms": ["contrast", "margin", "ratio"]
+  },
+  "allowed_kinds": ["insight", "tactic", "diagnostic", "anti-pattern", "definition", "metric", "framework"],
+  "allowed_statuses": ["active", "retired", "superseded"],
+  "facet_keys": ["context", "medium"],
+  "weak_query_tokens": ["demo"],
+  "prompt_versions": {
+    "extract": "1.0.0",
+    "taxonomy": "1.0.0",
+    "reconciliation": "1.0.0",
+    "review": "1.0.0"
+  },
+  "expected_source_ids": ["demo_01", "-demo_02"]
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "synthetic-test",
+  "title": "Synthetic Pipeline Test Library",
+  "domain_description": "Deterministic synthetic corpus exercising rolling VTT overlap cleanup, acronyms, formulas, late qualifications, guest disagreements, zero-claim sources, and legacy retrieval regressions.",
+  "adapter": "local_transcripts",
+  "source_url": "https://example.com/synthetic",
+  "channel_handle": "@synthetic",
+  "channel_id": "UCSYNTHETIC000000000001",
+  "include_tabs": ["videos"],
+  "window": {
+    "mode": "explicit_dates",
+    "days": null,
+    "as_of_utc": "2026-12-18T14:56:00Z",
+    "since_utc": "2026-10-09T14:56:00Z",
+    "until_utc": "2026-12-18T14:56:00Z",
+    "inclusive_start": true,
+    "exclusive_end": false
+  },
+  "caption_policy": {
+    "languages": ["en"],
+    "prefer_manual": true,
+    "allow_auto_captions": true,
+    "allow_auto_translations": false
+  },
+  "allowed_kinds": ["insight", "tactic", "diagnostic", "anti-pattern", "definition", "metric", "framework"],
+  "allowed_statuses": ["active", "retired", "superseded"],
+  "facet_keys": ["stage", "customer", "motion", "funding", "business_model", "user_state"],
+  "prompt_versions": {
+    "extract": "1.0.0",
+    "taxonomy": "1.0.0",
+    "reconciliation": "1.0.0",
+    "review": "1.0.0"
+  },
+  "expected_source_ids": ["syn_overlap_01", "syn_qual_02", "syn_empty_03", "syn_legacy_04"]
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Corpus Catalog (corpus/catalog.json)",
+  "type": "object",
+  "required": ["schema_version", "slug", "frozen_at_utc", "window", "sources", "excluded"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0.0"},
+    "slug": {"type": "string"},
+    "channel_id": {"type": "string"},
+    "frozen_at_utc": {"type": "string"},
+    "window": {"type": "object"},
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "title", "url", "date", "fetch_status"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "kind": {"type": "string", "enum": ["video", "article", "transcript"]},
+          "channel_id": {"type": "string"},
+          "series": {"type": ["string", "null"]},
+          "title": {"type": "string"},
+          "url": {"type": "string"},
+          "date": {"type": "string"},
+          "upload_timestamp_utc": {"type": ["string", "null"]},
+          "recording_date": {"type": ["string", "null"]},
+          "duration_seconds": {"type": ["number", "null"]},
+          "word_count": {"type": ["integer", "null"]},
+          "cue_count": {"type": ["integer", "null"]},
+          "local_path": {"type": ["string", "null"]},
+          "cues_path": {"type": ["string", "null"]},
+          "raw_caption_path": {"type": ["string", "null"]},
+          "caption_type": {"type": ["string", "null"], "enum": ["manual", "auto", "synthetic", null]},
+          "caption_lang": {"type": ["string", "null"]},
+          "caption_format": {"type": ["string", "null"]},
+          "raw_sha256": {"type": ["string", "null"]},
+          "clean_sha256": {"type": ["string", "null"]},
+          "fetch_status": {"type": "string", "enum": ["pending", "fetched", "partial", "gap"]},
+          "gap_reason": {"type": ["string", "null"]},
+          "retryable": {"type": ["boolean", "null"]},
+          "extract_status": {"type": "string", "enum": ["pending", "extracted", "reviewed", "validated"]}
+        }
+      }
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "reason"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string"},
+          "date": {"type": ["string", "null"]},
+          "channel_id": {"type": ["string", "null"]},
+          "reason": {"type": "string"}
+        }
+      }
+    }
+  }
+}

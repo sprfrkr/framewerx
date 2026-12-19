@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0.0",
+  "source_id": "syn_overlap_01",
+  "source_url": "https://example.com/synthetic/syn_overlap_01",
+  "source_date": "2026-12-15",
+  "source_title": "Synthetic Overlap Talk",
+  "word_count": 65,
+  "clean_sha256": "PLACEHOLDER_WILL_BE_CHECKED",
+  "prompt_version": "1.0.0",
+  "second_pass": true,
+  "review_status": "reviewed",
+  "extraction_note": "Broken test fixture: quote text does not appear verbatim in clean transcript.",
+  "section_coverage": [
+    {
+      "section": "full",
+      "cue_start": 0,
+      "cue_end": 4,
+      "disposition": "covered",
+      "covered_atom_ids": ["syn_overlap_01-001"]
+    }
+  ],
+  "atoms": [
+    {
+      "id": "syn_overlap_01-001",
+      "source_id": "syn_overlap_01",
+      "kind": "anti-pattern",
+      "status": "active",
+      "revision": 1,
+      "title": "Do not optimize clicks before activation",
+      "home": "metrics/activation",
+      "statement": "Avoid optimizing top-of-funnel clicks prior to verifying user activation.",
+      "nuance": "Applies to early growth loops.",
+      "boundary": "Does not ban ad testing once activation is tracked.",
+      "mechanism": "Unactivated signups churn regardless of click volume.",
+      "operator_test": "Check whether activation funnel tracking exists before click tests.",
+      "quote": "This invented sentence does not exist anywhere in the clean transcript.",
+      "evidence_spans": [
+        {
+          "quote": "This invented sentence does not exist anywhere in the clean transcript.",
+          "cue_start": 1,
+          "cue_end": 2,
+          "start_sec": 4.5,
+          "end_sec": 9.0,
+          "clean_char_start": 0,
+          "clean_char_end": 20,
+          "timestamp_url": "https://example.com/synthetic/syn_overlap_01?t=4",
+          "role": "primary"
+        }
+      ],
+      "evidence_type": "recommendation",
+      "speaker": "Host",
+      "speaker_role": "host",
+      "caption_type": "synthetic",
+      "question_phrases": ["Should we optimize ad clicks before onboarding works?"],
+      "concepts": ["activation", "pmf"],
+      "applicability": {"stage": ["pre-pmf"], "customer": [], "motion": [], "funding": []},
+      "implements_insights": [],
+      "implemented_by_tactics": []
+    }
+  ],
+  "rejects": []
+}

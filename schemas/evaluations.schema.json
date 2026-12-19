@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Evaluation Set (evaluations/<slug>-eval-candidates.json)",
+  "type": "object",
+  "required": ["schema_version", "framework", "positive_candidates", "negative_controls", "paired_counterfactuals"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0.0"},
+    "framework": {"type": "string"},
+    "positive_candidates": {"type": "array"},
+    "negative_controls": {"type": "array"},
+    "paired_counterfactuals": {"type": "array"},
+    "legacy_regression_cases": {"type": "array"},
+    "four_framework_integration_exercise": {"type": "object"}
+  }
+}

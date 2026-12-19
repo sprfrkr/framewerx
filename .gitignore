@@ -1,0 +1,30 @@
+# Local build workspaces, caches, and generated libraries
+.build/
+libraries/
+tmp_media/
+tmp_sheets/
+output/
+*.publishing/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+
+# OS & sync-provider metadata / conflict placeholders
+.DS_Store
+Thumbs.db
+* [0-9].*
+* [0-9]
+
+# Secrets and local overrides
+.env
+.env.*
+*.local.json
+*.cookies
+cookies.txt

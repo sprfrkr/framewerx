@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cross-Source Pattern Line (insights/patterns.jsonl)",
+  "type": "object",
+  "required": ["id", "title", "statement", "mechanism", "supporting_ids", "limiting_ids", "conditions", "operator_test", "independent_sources_count"],
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "statement": {"type": "string"},
+    "mechanism": {"type": "string"},
+    "supporting_ids": {"type": "array", "minItems": 2, "items": {"type": "string"}},
+    "limiting_ids": {"type": "array", "items": {"type": "string"}},
+    "evidence_groups": {"type": "array", "items": {"type": "string"}},
+    "independent_sources_count": {"type": "integer", "minimum": 2},
+    "conditions": {"type": "string"},
+    "variations": {"type": "array", "items": {"type": "string"}},
+    "operator_test": {"type": "string"}
+  }
+}

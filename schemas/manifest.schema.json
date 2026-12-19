@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Compiled Library Manifest (manifest.json)",
+  "type": "object",
+  "required": ["schema_version", "slug", "build_revision", "compiled_at_utc", "snapshot_window", "tool_versions", "dependency_hashes", "counts", "release_status"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0.0"},
+    "slug": {"type": "string"},
+    "build_revision": {"type": "string"},
+    "compiled_at_utc": {"type": "string"},
+    "snapshot_window": {"type": "object"},
+    "tool_versions": {"type": "object"},
+    "dependency_hashes": {"type": "object"},
+    "counts": {
+      "type": "object",
+      "required": [
+        "sources_discovered",
+        "sources_eligible",
+        "sources_fetched",
+        "sources_partial",
+        "sources_gap",
+        "sources_extracted",
+        "sources_reviewed",
+        "sources_published",
+        "atoms_active",
+        "atoms_retired",
+        "rejects",
+        "relations",
+        "patterns",
+        "reconciliations",
+        "routes",
+        "playbooks"
+      ]
+    },
+    "release_status": {"type": "string", "enum": ["staged", "verified_complete", "verified_partial"]}
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Typed Knowledge Relation Line (insights/relations.jsonl)",
+  "type": "object",
+  "required": ["from_id", "to_id", "relation", "reason"],
+  "properties": {
+    "from_id": {"type": "string"},
+    "to_id": {"type": "string"},
+    "relation": {
+      "type": "string",
+      "enum": ["implements", "requires", "measures", "qualifies", "contrasts", "supports", "example_of", "supersedes"]
+    },
+    "reason": {"type": "string", "minLength": 5},
+    "origin": {"type": "string", "enum": ["extract", "curated"]}
+  }
+}

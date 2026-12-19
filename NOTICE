@@ -1,0 +1,28 @@
+framewerx — Third-Party Content & Tooling Notice
+================================================
+
+1. Builder License vs. Generated Libraries
+   The MIT License in LICENSE applies strictly to the framewerx builder code,
+   JSON schemas, prompt templates, documentation templates, synthetic demo
+   fixtures, and standalone query script template.
+
+   It does NOT grant any license to third-party YouTube videos, captions,
+   transcripts, storyboard sprites, keyframes, or other source material that
+   users choose to ingest with this tool. Users are solely responsible for
+   ensuring they have permission or a valid legal basis to access, process,
+   store, or redistribute any generated library containing third-party material,
+   and for complying with YouTube's Terms of Service and applicable copyright law.
+
+2. No Third-Party Corpora Included
+   This repository contains zero third-party video transcripts, extracted
+   frames, or pre-built private reference libraries. All files under
+   examples/synthetic-library/ and tests/fixtures/ are original synthetic
+   fixtures created specifically for automated testing and demonstrations.
+
+3. External CLI Tools (Not Bundled)
+   - yt-dlp (Unlicense) — invoked via subprocess for YouTube discovery,
+     caption retrieval, and opt-in visual acquisition.
+   - ffmpeg / ffprobe (LGPL/GPL depending on host build) — invoked via
+     subprocess only for opt-in visual mode and 3x3 contact sheets.
+   - tesseract (Apache-2.0) — optionally invoked via subprocess for OCR hints
+     on extracted keyframes when visual mode is enabled.

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Taxonomy Concepts & Aliases (taxonomy/concepts.json)",
+  "type": "object",
+  "required": ["schema_version", "concepts"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0.0"},
+    "concepts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["concept", "definition", "aliases", "symptom_phrases", "confused_with", "primary_homes", "anchor_atom_ids"],
+        "properties": {
+          "concept": {"type": "string"},
+          "definition": {"type": "string"},
+          "aliases": {"type": "array", "items": {"type": "string"}},
+          "symptom_phrases": {"type": "array", "items": {"type": "string"}},
+          "confused_with": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["term", "distinction"],
+              "properties": {
+                "term": {"type": "string"},
+                "distinction": {"type": "string"}
+              }
+            }
+          },
+          "primary_homes": {"type": "array", "items": {"type": "string"}},
+          "anchor_atom_ids": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

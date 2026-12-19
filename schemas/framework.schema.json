@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Framework Configuration (framework.json)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "slug",
+    "title",
+    "adapter",
+    "source_url",
+    "window",
+    "caption_policy",
+    "allowed_kinds",
+    "allowed_statuses",
+    "facet_keys",
+    "prompt_versions"
+  ],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0.0"},
+    "slug": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "title": {"type": "string", "minLength": 1},
+    "domain_description": {"type": "string", "minLength": 1},
+    "adapter": {"type": "string", "enum": ["youtube_channel", "local_transcripts"]},
+    "source_url": {"type": "string", "minLength": 1},
+    "channel_handle": {"type": "string"},
+    "channel_id": {"type": "string"},
+    "include_tabs": {"type": "array", "items": {"type": "string", "enum": ["videos", "shorts", "live"]}},
+    "window": {
+      "type": "object",
+      "required": ["mode", "as_of_utc", "since_utc", "until_utc"],
+      "properties": {
+        "mode": {"type": "string", "enum": ["rolling_frozen", "explicit_dates", "all"]},
+        "days": {"type": ["integer", "null"]},
+        "as_of_utc": {"type": "string"},
+        "since_utc": {"type": ["string", "null"]},
+        "until_utc": {"type": ["string", "null"]},
+        "inclusive_start": {"type": "boolean"},
+        "exclusive_end": {"type": "boolean"}
+      }
+    },
+    "caption_policy": {
+      "type": "object",
+      "required": ["languages", "prefer_manual", "allow_auto_captions", "allow_auto_translations"],
+      "properties": {
+        "languages": {"type": "array", "items": {"type": "string"}},
+        "prefer_manual": {"type": "boolean"},
+        "allow_auto_captions": {"type": "boolean"},
+        "allow_auto_translations": {"type": "boolean"}
+      }
+    },
+    "visual_policy": {
+      "type": "object",
+      "properties": {
+        "mode": {"type": "string", "enum": ["none", "storyboard_only", "storyboard_plus_keyframes"]},
+        "storyboard_format": {"type": "string"},
+        "max_temp_height": {"type": "integer", "minimum": 240, "maximum": 1080},
+        "keyframe_max_width": {"type": "integer", "minimum": 320, "maximum": 1920},
+        "jpeg_quality": {"type": "integer", "minimum": 2, "maximum": 12},
+        "max_keyframes_per_video": {"type": "integer", "minimum": 8, "maximum": 120},
+        "min_frame_spacing_sec": {"type": "number", "minimum": 1.0},
+        "scene_threshold": {"type": "number", "minimum": 0.05, "maximum": 0.9},
+        "ocr_enabled": {"type": "boolean"},
+        "keep_temp_video": {"type": "boolean"},
+        "cue_terms": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "allowed_kinds": {
+      "type": "array",
+      "items": {"type": "string", "enum": ["insight", "tactic", "diagnostic", "anti-pattern", "definition", "metric", "framework"]}
+    },
+    "allowed_statuses": {"type": "array", "items": {"type": "string", "enum": ["active", "retired", "superseded"]}},
+    "facet_keys": {"type": "array", "items": {"type": "string"}},
+    "series_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["series"],
+        "properties": {
+          "match_contains": {"type": "string"},
+          "upload_date": {"type": "string"},
+          "series": {"type": "string"}
+        }
+      }
+    },
+    "weak_query_tokens": {"type": "array", "items": {"type": "string"}},
+    "prompt_versions": {
+      "type": "object",
+      "required": ["extract", "taxonomy", "reconciliation", "review"],
+      "properties": {
+        "extract": {"type": "string"},
+        "taxonomy": {"type": "string"},
+        "reconciliation": {"type": "string"},
+        "review": {"type": "string"}
+      }
+    },
+    "expected_source_ids": {"type": "array", "items": {"type": "string"}}
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0.0",
+  "source_id": "syn_qual_02",
+  "source_url": "https://example.com/synthetic/syn_qual_02",
+  "source_date": "2026-12-15",
+  "source_title": "Synthetic Qualification Talk",
+  "word_count": 58,
+  "clean_sha256": "PLACEHOLDER_WILL_BE_CHECKED",
+  "prompt_version": "1.0.0",
+  "second_pass": true,
+  "review_status": "reviewed",
+  "extraction_note": "Broken test fixture: swapped start_sec > end_sec and missing second span check.",
+  "section_coverage": [
+    {
+      "section": "full",
+      "cue_start": 0,
+      "cue_end": 2,
+      "disposition": "covered",
+      "covered_atom_ids": ["syn_qual_02-001"]
+    }
+  ],
+  "atoms": [
+    {
+      "id": "syn_qual_02-001",
+      "source_id": "syn_qual_02",
+      "kind": "tactic",
+      "status": "active",
+      "revision": 1,
+      "title": "Concentrate geographic density",
+      "home": "network-effects/cold-start",
+      "statement": "Launch inside one dense cluster before expanding across cities.",
+      "nuance": "Subject to local supply constraints.",
+      "boundary": "Does not apply to global async API products.",
+      "mechanism": "Local liquidity increases match rate.",
+      "operator_test": "Check whether buyers and sellers interact locally.",
+      "quote": "Always launch in one dense neighborhood before expanding to other cities.",
+      "evidence_spans": [
+        {
+          "quote": "Always launch in one dense neighborhood before expanding to other cities.",
+          "cue_start": 0,
+          "cue_end": 0,
+          "start_sec": 15.0,
+          "end_sec": 7.0,
+          "clean_char_start": 6,
+          "clean_char_end": 78,
+          "timestamp_url": "https://example.com/synthetic/syn_qual_02?t=15",
+          "role": "primary"
+        }
+      ],
+      "evidence_type": "recommendation",
+      "speaker": "Host",
+      "speaker_role": "host",
+      "caption_type": "synthetic",
+      "question_phrases": ["One city is active and others empty"],
+      "concepts": ["local density"],
+      "applicability": {"stage": ["pre-pmf"], "customer": ["marketplace"], "motion": [], "funding": []},
+      "implements_insights": ["missing-id-999"],
+      "implemented_by_tactics": []
+    }
+  ],
+  "rejects": []
+}
