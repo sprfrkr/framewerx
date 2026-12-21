@@ -550,6 +550,8 @@ def fetch_all_transcripts(slug: str, force: bool = False, only_ids: Optional[Lis
             "retryable": False if status == "fetched" else None,
         })
         counts[status] += 1
+        # Checkpoint catalog.json after each source so interrupted runs retain verified metadata
+        write_json_atomic(catalog_path, catalog)
         log("fetch", f"[{idx}/{total}] {sid}: {status} track={ctype}/{lang} fmt={fmt} cues={len(cues_doc['cues'])} words={word_count}")
 
     write_json_atomic(catalog_path, catalog)

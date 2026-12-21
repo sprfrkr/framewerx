@@ -145,7 +145,7 @@ def scaffold_docs(
     win = cfg.get("window") or manifest.get("snapshot_window") or {}
     frozen_at = win.get("as_of_utc", manifest["compiled_at_utc"])
     window_desc = _format_window_desc(win, frozen_at)
-    final_lib_path = str(resolved_dest / slug)
+    final_lib_path = str(resolved_dest / (cfg.get("publish_dir_name") or slug))
     title = cfg["title"]
     raw_scope = domain_scope_summary or cfg["domain_description"]
     scope_fragment = _lower_first_if_prose(raw_scope, title=title)
@@ -207,12 +207,37 @@ def scaffold_docs(
             "- Do not describe what a `visual_dependency: \"required\"` diagram or before/after screenshot shows without inspecting its cited `asset_path`.\n"
         )
 
+    # Build optional multi-channel roster section inside generated blocks when >1 channel exists
+    channels_list: List[Dict[str, Any]] = list(manifest.get("channels") or [])
+    if not channels_list and (root / "corpus" / "catalog.json").exists():
+        try:
+            channels_list = list(read_json(root / "corpus" / "catalog.json").get("channels") or [])
+        except Exception:
+            channels_list = []
+    channels_section = ""
+    if len(channels_list) > 1:
+        ch_rows = [
+            "\n## Source Channels",
+            "| Channel | Canonical ID | Included Videos |",
+            "|---|---|---:|",
+        ]
+        for ch in channels_list:
+            lbl = str(ch.get("label") or ch.get("source_url") or ch.get("channel_id")).replace("|", "/")
+            ch_rows.append(f"| {lbl} | `{ch.get('channel_id', '')}` | {ch.get('included_count', 0)} |")
+        ch_rows.append("")
+        ch_rows.append(
+            "Filter searches to a single channel with `--channel \"<label-or-id>\"`. "
+            "Conflicting guidance across channels is split rather than averaged in `insights/reconciliation.md`."
+        )
+        channels_section = "\n".join(ch_rows) + "\n"
+
     subs = {
         "SLUG": slug,
         "TITLE": title,
         "HEADER_TITLE": header_title,
         "DOMAIN_DESCRIPTION": cfg["domain_description"],
         "SAMPLE_QUERY": sample_query,
+        "CHANNELS_SECTION": channels_section,
         "VISUAL_STATS_ROWS": visual_stats_rows,
         "VISUAL_STORAGE_NOTE": visual_storage_note,
         "VISUAL_EVIDENCE_SECTION": visual_evidence_section,

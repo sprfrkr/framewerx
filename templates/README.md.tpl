@@ -93,7 +93,7 @@ python3 "{{DEFAULT_LIBRARY_PATH}}/scripts/query_atoms.py" home "<category>/<subc
 | Reconciliation entries | {{RECONCILIATIONS}} |
 | Decision routes | {{ROUTES}} |
 | Playbooks | {{PLAYBOOKS}} |{{VISUAL_STATS_ROWS}}
-
+{{CHANNELS_SECTION}}
 ## Breakdown by Kind & Primary Home
 {{BREAKDOWN_MARKDOWN}}
 <!-- GENERATED:END -->

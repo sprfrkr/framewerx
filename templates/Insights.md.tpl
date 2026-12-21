@@ -6,7 +6,7 @@ Core structural facts, caption/evidence caveats, and interpretation rules for th
 - **Library Root Identifier:** `manifest.json` (`slug: "{{SLUG}}"`, `schema_version: "1.0.0"`)
 - **Snapshot Policy:** {{SNAPSHOT_SUMMARY}}
 - **Storage Contract:** Canonical `insights/atoms.jsonl` + derived read-only `insights/atoms.db` (SQLite FTS5) + ID-only `taxonomy/` + `insights/relations.jsonl` + `insights/reconciliation.jsonl`.
-<!-- GENERATED:END -->
+{{CHANNELS_SECTION}}<!-- GENERATED:END -->
 
 ## 1. Source & Caption Caveats
 {{CURATED_CAVEATS}}

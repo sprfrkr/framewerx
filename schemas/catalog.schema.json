@@ -7,6 +7,22 @@
     "schema_version": {"type": "string", "const": "1.0.0"},
     "slug": {"type": "string"},
     "channel_id": {"type": "string"},
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["channel_id", "source_url"],
+        "properties": {
+          "channel_id": {"type": "string"},
+          "label": {"type": "string"},
+          "source_url": {"type": "string"},
+          "channel_handle": {"type": "string"},
+          "include_tabs": {"type": "array", "items": {"type": "string"}},
+          "included_count": {"type": "integer"},
+          "excluded_count": {"type": "integer"}
+        }
+      }
+    },
     "frozen_at_utc": {"type": "string"},
     "window": {"type": "object"},
     "sources": {
@@ -18,6 +34,7 @@
           "id": {"type": "string", "minLength": 1},
           "kind": {"type": "string", "enum": ["video", "article", "transcript"]},
           "channel_id": {"type": "string"},
+          "channel_label": {"type": "string"},
           "series": {"type": ["string", "null"]},
           "title": {"type": "string"},
           "url": {"type": "string"},
@@ -52,6 +69,8 @@
           "title": {"type": "string"},
           "date": {"type": ["string", "null"]},
           "channel_id": {"type": ["string", "null"]},
+          "channel_label": {"type": ["string", "null"]},
+          "expected_channel_id": {"type": ["string", "null"]},
           "reason": {"type": "string"}
         }
       }

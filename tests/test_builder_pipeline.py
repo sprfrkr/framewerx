@@ -17,9 +17,11 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from builder.common import BUILD_WORK_ROOT, check_preflight, extract_clean_body, read_json, run_cmd, safe_rmtree, write_json_atomic, write_jsonl_atomic
 from builder.compile_library import compile_to_staged
+from builder.discover_youtube import discover_youtube_channel, list_channel_candidates
 from builder.evaluate_reference import evaluate_library
 from builder.fetch_transcripts import fetch_all_transcripts
 from builder.init_framework import init_workspace
@@ -596,6 +598,235 @@ class TestBuilderPipeline(unittest.TestCase):
                 deg_json = json.loads(res_deg.stdout)
                 self.assertEqual(deg_json["retrieval_mode"], "degraded_jsonl")
                 self.assertTrue(any(r["id"] == "syn_legacy_04-003" for r in deg_json["results"]))
+
+
+class TestMultiChannelPipeline(unittest.TestCase):
+    slug = "multi-ch-test"
+
+    def setUp(self) -> None:
+        self.build_dir = BUILD_WORK_ROOT / self.slug
+        safe_rmtree(self.build_dir)
+
+    def tearDown(self) -> None:
+        safe_rmtree(self.build_dir)
+
+    def test_multi_channel_discovery_curation_and_conflict_attribution(self) -> None:
+        # 1. Init with two channels in rolling_frozen mode to verify per-channel boundary stopping
+        init_res = init_workspace(
+            slug=self.slug,
+            title="Multi Channel Design Test",
+            domain_description="Interface design principles across multiple channels",
+            adapter="youtube_channel",
+            channels=[
+                {"source_url": "https://www.youtube.com/@ChannelAlpha", "label": "Channel Alpha"},
+                {"source_url": "https://www.youtube.com/@ChannelBeta", "label": "Channel Beta"},
+            ],
+            days=30,
+            as_of="2026-12-20T12:00:00Z",
+        )
+        cfg = init_res["config"]
+        self.assertIn("channels", cfg)
+        self.assertNotIn("source_url", cfg)
+
+        def fake_resolve(url: str, configured_id: str = "", configured_label: str = ""):
+            if "ChannelAlpha" in url:
+                return "UCALPHA0000000000000001", configured_label or "Channel Alpha"
+            return "UCBETA00000000000000002", configured_label or "Channel Beta"
+
+        def fake_rss(ch_id: str):
+            return {}
+
+        def fake_flat(ch_url: str, tab: str, max_items: int = 200):
+            if "ChannelAlpha" in ch_url:
+                return [
+                    {"playlist_index": 1, "id": "alpha_old1", "duration_seconds": 600, "title": "Alpha Old 1", "tab": tab},
+                    {"playlist_index": 2, "id": "alpha_old2", "duration_seconds": 600, "title": "Alpha Old 2", "tab": tab},
+                    {"playlist_index": 3, "id": "alpha_old3", "duration_seconds": 600, "title": "Alpha Old 3", "tab": tab},
+                ]
+            return [
+                {"playlist_index": 1, "id": "beta_new1", "duration_seconds": 480, "title": "Beta Spacing Guide", "tab": tab},
+                {"playlist_index": 2, "id": "wrong_ch1", "duration_seconds": 300, "title": "Hijacked Upload", "tab": tab},
+            ]
+
+        def fake_meta(video_ids):
+            table = {
+                "alpha_old1": {"id": "alpha_old1", "channel_id": "UCALPHA0000000000000001", "upload_date": "2026-09-01", "upload_timestamp_utc": "2026-09-01T00:00:00Z", "duration_seconds": 600, "has_en_manual_meta": True, "has_en_auto_meta": False, "title": "Alpha Old 1"},
+                "alpha_old2": {"id": "alpha_old2", "channel_id": "UCALPHA0000000000000001", "upload_date": "2026-08-01", "upload_timestamp_utc": "2026-08-01T00:00:00Z", "duration_seconds": 600, "has_en_manual_meta": True, "has_en_auto_meta": False, "title": "Alpha Old 2"},
+                "alpha_old3": {"id": "alpha_old3", "channel_id": "UCALPHA0000000000000001", "upload_date": "2026-07-01", "upload_timestamp_utc": "2026-07-01T00:00:00Z", "duration_seconds": 600, "has_en_manual_meta": True, "has_en_auto_meta": False, "title": "Alpha Old 3"},
+                "beta_new1": {"id": "beta_new1", "channel_id": "UCBETA00000000000000002", "upload_date": "2026-12-10", "upload_timestamp_utc": "2026-12-10T00:00:00Z", "duration_seconds": 480, "has_en_manual_meta": True, "has_en_auto_meta": False, "title": "Beta Spacing Guide"},
+                "wrong_ch1": {"id": "wrong_ch1", "channel_id": "UCFOREIGN99999999999999", "upload_date": "2026-12-12", "upload_timestamp_utc": "2026-12-12T00:00:00Z", "duration_seconds": 300, "has_en_manual_meta": True, "has_en_auto_meta": False, "title": "Hijacked Upload"},
+            }
+            return {vid: table[vid] for vid in video_ids if vid in table}
+
+        with patch("builder.discover_youtube.resolve_channel_meta", side_effect=fake_resolve), \
+             patch("builder.discover_youtube.fetch_rss_dates", side_effect=fake_rss), \
+             patch("builder.discover_youtube.flat_list_tab", side_effect=fake_flat), \
+             patch("builder.discover_youtube.inspect_video_metadata", side_effect=fake_meta):
+            cand_rep = list_channel_candidates(self.slug, max_scan=10)
+            self.assertEqual(len(cand_rep["candidates"]), 5)
+            cat_roll = discover_youtube_channel(self.slug, max_scan=10, boundary_buffer=2)
+
+        # Channel Alpha hitting boundary_buffer=2 must NOT stop Channel Beta from being discovered
+        self.assertEqual([s["id"] for s in cat_roll["sources"]], ["beta_new1"])
+        self.assertEqual(cat_roll["sources"][0]["channel_label"], "Channel Beta")
+        self.assertTrue(any(e["id"] == "wrong_ch1" and "channel_mismatch" in e["reason"] for e in cat_roll["excluded"]))
+
+        # 2. Re-init in curated multi-channel mode (per-channel expected IDs)
+        init_workspace(
+            slug=self.slug,
+            title="Multi Channel Design Test",
+            domain_description="Interface design principles across multiple channels",
+            adapter="youtube_channel",
+            channels=[
+                {"source_url": "https://www.youtube.com/@ChannelAlpha", "label": "Channel Alpha", "expected_source_ids": ["alpha_old1", "wrong_ch1"]},
+                {"source_url": "https://www.youtube.com/@ChannelBeta", "label": "Channel Beta", "expected_source_ids": ["beta_new1"]},
+            ],
+            update=True,
+        )
+        with patch("builder.discover_youtube.resolve_channel_meta", side_effect=fake_resolve), \
+             patch("builder.discover_youtube.fetch_rss_dates", side_effect=fake_rss), \
+             patch("builder.discover_youtube.inspect_video_metadata", side_effect=fake_meta):
+            cat_cur = discover_youtube_channel(self.slug)
+
+        self.assertEqual({s["id"] for s in cat_cur["sources"]}, {"alpha_old1", "beta_new1"})
+        self.assertTrue(any(e["id"] == "wrong_ch1" and "channel_mismatch" in e["reason"] for e in cat_cur["excluded"]))
+        rec_md = (self.build_dir / "workspace" / "corpus" / "source-reconciliation.md").read_text(encoding="utf-8")
+        self.assertIn("Channel Alpha", rec_md)
+        self.assertIn("Channel Beta", rec_md)
+
+        # 3. Compile conflicting atoms from two channels & verify channel filtering + reconciliation participants
+        ws = self.build_dir / "workspace"
+        raw_dst = ws / "corpus" / "transcripts" / "raw"
+        vtt_src = (SYN_FIXTURE / "raw_vtt" / "syn_overlap_01.en.vtt").read_text(encoding="utf-8")
+        (raw_dst / "alpha_old1.en.vtt").write_text(vtt_src, encoding="utf-8")
+        (raw_dst / "beta_new1.en.vtt").write_text(vtt_src, encoding="utf-8")
+        cfg_path = self.build_dir / "config" / "framework.json"
+        cfg_cur = read_json(cfg_path)
+        cfg_cur["adapter"] = "local_transcripts"
+        write_json_atomic(cfg_path, cfg_cur)
+        fetch_all_transcripts(self.slug)
+
+        cat = read_json(ws / "corpus" / "catalog.json")
+        by_id = {s["id"]: s for s in cat["sources"]}
+        q = "Do not optimize clicks before activation."
+        for sid, aid, ch_stmt, title in [
+            ("alpha_old1", "alpha_old1-001", "Use dense 4px table rows in power-user analytical dashboards.", "Dense table rows for analysts"),
+            ("beta_new1", "beta_new1-001", "Use generous 16px row padding in self-serve onboarding dashboards.", "Generous row padding for new users"),
+        ]:
+            body, _ = extract_clean_body(ws / by_id[sid]["local_path"])
+            cues = read_json(ws / by_id[sid]["cues_path"])["cues"]
+            write_json_atomic(ws / "insights" / "extracts" / f"{sid}.json", {
+                "schema_version": "1.0.0",
+                "source_id": sid,
+                "source_url": by_id[sid]["url"],
+                "source_date": by_id[sid]["date"],
+                "source_title": by_id[sid]["title"],
+                "word_count": by_id[sid]["word_count"],
+                "clean_sha256": by_id[sid]["clean_sha256"],
+                "prompt_version": "1.0.0",
+                "second_pass": True,
+                "review_status": "reviewed",
+                "extraction_note": "Pass 2 verified synthetic multi-channel extract for conflict attribution test.",
+                "section_coverage": [{"section": "full", "cue_start": 0, "cue_end": len(cues) - 1, "disposition": "covered", "covered_atom_ids": [aid]}],
+                "atoms": [{
+                    "id": aid,
+                    "source_id": sid,
+                    "kind": "tactic",
+                    "status": "active",
+                    "revision": 1,
+                    "title": title,
+                    "home": "layout/table-density",
+                    "statement": ch_stmt,
+                    "nuance": "Cross-channel design test atom.",
+                    "boundary": "Depends on user expertise and dashboard task.",
+                    "mechanism": "Visual density trades scannable throughput against cognitive load.",
+                    "operator_test": "Check whether users scan hundreds of rows daily or onboard once.",
+                    "quote": q,
+                    "evidence_spans": [_make_span(body, q, 2, cues[2]["start_sec"], cues[2]["end_sec"], by_id[sid]["url"])],
+                    "evidence_type": "recommendation",
+                    "speaker": "Host",
+                    "speaker_role": "host",
+                    "caption_type": "synthetic",
+                    "question_phrases": ["What dashboard table row density should we use?"],
+                    "concepts": ["table density", "dashboard spacing"],
+                    "applicability": {},
+                    "implements_insights": [],
+                    "implemented_by_tactics": [],
+                }],
+                "rejects": [],
+            })
+
+        write_jsonl_atomic(ws / "insights" / "relations.jsonl", [
+            {"from_id": "alpha_old1-001", "to_id": "beta_new1-001", "relation": "contrasts", "reason": "Compact power-user rows vs spacious onboarding rows", "origin": "curated"},
+        ])
+        write_jsonl_atomic(ws / "insights" / "patterns.jsonl", [])
+        write_jsonl_atomic(ws / "insights" / "reconciliation.jsonl", [{
+            "id": "rec-table-density",
+            "title": "Compact vs generous table row padding",
+            "atom_ids": ["alpha_old1-001", "beta_new1-001"],
+            "apparent_tension": "Alpha recommends 4px dense rows while Beta recommends 16px generous padding.",
+            "separating_condition": "Expert daily analytical workflows vs first-time self-serve onboarding.",
+            "resolution_status": "scope_split",
+            "discriminating_evidence": "Measure rows scanned per session and task completion errors.",
+            "do_not_average": "Do not split the difference to 10px without testing both audiences.",
+        }])
+        write_json_atomic(ws / "taxonomy" / "concepts.json", {
+            "schema_version": "1.0.0",
+            "concepts": [{
+                "concept": "table density",
+                "definition": "Vertical spacing inside data tables.",
+                "aliases": ["row padding", "dashboard density"],
+                "symptom_phrases": ["tables feel cramped or hard to scan"],
+                "confused_with": [],
+                "primary_homes": ["layout/table-density"],
+                "anchor_atom_ids": ["alpha_old1-001", "beta_new1-001"],
+            }],
+        })
+        write_json_atomic(ws / "analysis" / "routes.json", {
+            "schema_version": "1.0.0",
+            "symptom_routes": [],
+            "task_routes": [{
+                "id": "task-table-density",
+                "title": "Choose dashboard table density",
+                "example_questions": ["What dashboard table row padding should we use?"],
+                "required_facts": ["User frequency and rows per viewport"],
+                "first_read_ids": ["alpha_old1-001", "beta_new1-001"],
+                "homes": ["layout/table-density"],
+                "playbook": None,
+                "alternatives": [],
+                "related_routes": [],
+            }],
+        })
+
+        compile_to_staged(self.slug)
+        staged = self.build_dir / "staged"
+        scaffold_docs(self.slug)
+        verify_res = verify_library_dir(staged, update_manifest_status=True)
+        self.assertEqual(verify_res["release_status"], "verified_complete")
+
+        recon_md = (staged / "insights" / "reconciliation.md").read_text(encoding="utf-8")
+        self.assertIn("`alpha_old1-001` (Channel Alpha)", recon_md)
+        self.assertIn("`beta_new1-001` (Channel Beta)", recon_md)
+        self.assertIn("Channels involved:** Channel Alpha vs Channel Beta", recon_md)
+
+        readme = (staged / "README.md").read_text(encoding="utf-8")
+        self.assertIn("## Source Channels", readme)
+        self.assertIn("Channel Alpha", readme)
+        self.assertIn("Channel Beta", readme)
+
+        qscript = str(staged / "scripts" / "query_atoms.py")
+        res_ch = run_cmd(["python3", qscript, "search", "table density", "--channel", "Channel Beta", "--json"], timeout_sec=15)
+        self.assertEqual(res_ch.returncode, 0, res_ch.stderr)
+        ch_hits = json.loads(res_ch.stdout)["results"]
+        self.assertEqual([h["id"] for h in ch_hits], ["beta_new1-001"])
+        self.assertEqual(ch_hits[0]["evidence_locator"]["channel_label"], "Channel Beta")
+
+        res_br = run_cmd(["python3", qscript, "brief", "dashboard table row density", "--json"], timeout_sec=15)
+        self.assertEqual(res_br.returncode, 0, res_br.stderr)
+        conflicts = json.loads(res_br.stdout)["conflicts"]
+        self.assertEqual(len(conflicts), 1)
+        part_labels = {p["channel_label"] for p in conflicts[0]["participants"]}
+        self.assertEqual(part_labels, {"Channel Alpha", "Channel Beta"})
 
 
 if __name__ == "__main__":

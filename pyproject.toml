@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "framewerx"
-version = "0.1.0"
+version = "0.2.0"
 description = "Zero-dependency YouTube-to-decision-library compiler with verbatim quote anchoring, optional multimodal visual evidence, SQLite FTS5 retrieval, and agent-agnostic consumer contracts."
 readme = "README.md"
 license = { text = "MIT" }

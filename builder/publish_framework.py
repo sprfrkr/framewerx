@@ -40,14 +40,18 @@ def publish_staged(slug: str, dest_root: Optional[Path] = None) -> Path:
     # Remove any iCloud conflict copies / Finder metadata injected in staged before verifying
     purge_icloud_conflicts(staged)
 
+    # Support optional publish_dir_name decoupled from immutable internal slug
+    cfg = read_json(paths["config"]) if paths["config"].exists() else {}
+    dir_name = cfg.get("publish_dir_name") or slug
+
     # Verify staged release right before touching live destination
-    v_res = verify_library_dir(staged, update_manifest_status=True)
+    v_res = verify_library_dir(staged, update_manifest_status=True, dest_root=resolved_root)
     manifest = read_json(staged / "manifest.json")
-    log("publish", f"Staged build verified ({v_res['release_status']}); promoting to {resolved_root / slug}...")
+    log("publish", f"Staged build verified ({v_res['release_status']}); promoting to {resolved_root / dir_name}...")
 
     resolved_root.mkdir(parents=True, exist_ok=True)
-    live_dir = resolved_root / slug
-    tmp_dest = resolved_root / f".{slug}.publishing"
+    live_dir = resolved_root / dir_name
+    tmp_dest = resolved_root / f".{dir_name}.publishing"
 
     with publish_lock(paths["lock"], timeout_sec=5.0):
         if tmp_dest.exists():
@@ -97,7 +101,8 @@ def rollback_live(slug: str, dest_root: Optional[Path] = None) -> Path:
     if not candidates:
         raise SystemExit(f"[rollback] No backup snapshots available in {backups_root}")
     latest = candidates[-1]
-    live_dir = resolved_root / slug
+    cfg = read_json(paths["config"]) if paths["config"].exists() else {}
+    live_dir = resolved_root / (cfg.get("publish_dir_name") or slug)
 
     with publish_lock(paths["lock"], timeout_sec=5.0):
         failed_copy = backups_root / f"failed_{latest.name}"

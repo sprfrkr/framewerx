@@ -66,12 +66,87 @@ def compute_window(
     }
 
 
+def _normalize_channels(
+    source_url: str = "",
+    channel_handle: str = "",
+    channel_id: str = "",
+    include_tabs: Optional[List[str]] = None,
+    channels: Optional[List[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """Normalize single-channel flags or multi-channel entries into deduplicated channel specs."""
+    default_tabs = include_tabs or ["videos"]
+    out: List[Dict[str, Any]] = []
+    seen_urls: set[str] = set()
+
+    raw_items: List[Dict[str, Any]] = []
+    if channels:
+        raw_items.extend(channels)
+    elif source_url:
+        raw_items.append({
+            "source_url": source_url,
+            "channel_handle": channel_handle,
+            "channel_id": channel_id,
+            "include_tabs": default_tabs,
+        })
+
+    for item in raw_items:
+        url = str(item.get("source_url", "")).strip().rstrip("/")
+        if not url or url in seen_urls:
+            continue
+        seen_urls.add(url)
+        entry: Dict[str, Any] = {
+            "source_url": url,
+            "include_tabs": list(item.get("include_tabs") or default_tabs),
+        }
+        if item.get("label"):
+            entry["label"] = str(item["label"]).strip()
+        if item.get("channel_handle"):
+            entry["channel_handle"] = str(item["channel_handle"]).strip()
+        if item.get("channel_id"):
+            entry["channel_id"] = str(item["channel_id"]).strip()
+        if item.get("expected_source_ids"):
+            entry["expected_source_ids"] = [str(x).strip() for x in item["expected_source_ids"] if str(x).strip()]
+        out.append(entry)
+    return out
+
+
+def _channel_config_signature(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Return a canonical list of configured channels for change detection on re-init."""
+    if cfg.get("channels"):
+        return _normalize_channels(channels=cfg["channels"], include_tabs=cfg.get("include_tabs"))
+    return _normalize_channels(
+        source_url=cfg.get("source_url", ""),
+        channel_handle=cfg.get("channel_handle", ""),
+        channel_id=cfg.get("channel_id", ""),
+        include_tabs=cfg.get("include_tabs"),
+    )
+
+
+def load_channels_file(path: Path) -> List[Dict[str, Any]]:
+    """Parse a JSON array (objects or URL strings) or newline-delimited URL list into channel specs."""
+    import json
+
+    text = path.read_text(encoding="utf-8").strip()
+    if not text:
+        return []
+    if text.startswith("["):
+        raw = json.loads(text)
+        out: List[Dict[str, Any]] = []
+        for entry in raw:
+            if isinstance(entry, str):
+                out.append({"source_url": entry.strip()})
+            elif isinstance(entry, dict) and entry.get("source_url"):
+                out.append(entry)
+        return out
+    return [{"source_url": line.strip()} for line in text.splitlines() if line.strip() and not line.strip().startswith("#")]
+
+
 def init_workspace(
     slug: str,
     title: str,
     domain_description: str,
     adapter: str,
-    source_url: str,
+    source_url: str = "",
     channel_handle: str = "",
     channel_id: str = "",
     days: Optional[int] = None,
@@ -80,6 +155,8 @@ def init_workspace(
     until: Optional[str] = None,
     include_tabs: Optional[List[str]] = None,
     expected_source_ids: Optional[List[str]] = None,
+    channels: Optional[List[Dict[str, Any]]] = None,
+    publish_dir_name: Optional[str] = None,
     visual_mode: str = "none",
     max_temp_height: int = 480,
     max_keyframes_per_video: int = 48,
@@ -95,10 +172,24 @@ def init_workspace(
 ) -> Dict[str, Any]:
     """Preview, initialize, resume, or explicitly update a framework build workspace."""
     validate_slug(slug)
+    if publish_dir_name:
+        validate_slug(publish_dir_name)
     paths = get_build_paths(slug)
     resolved_dest_root = resolve_publish_root(dest_root)
-    live_dest = resolved_dest_root / slug
+    live_dir_name = publish_dir_name or slug
+    live_dest = resolved_dest_root / live_dir_name
     tabs = include_tabs or ["videos"]
+
+    norm_channels = _normalize_channels(
+        source_url=source_url,
+        channel_handle=channel_handle,
+        channel_id=channel_id,
+        include_tabs=tabs,
+        channels=channels,
+    )
+    if not norm_channels:
+        raise SystemExit("[error] At least one --channel URL or --channels-file entry is required.")
+    is_multi = len(norm_channels) > 1
 
     # Refuse to collide with an unrelated non-framework live folder
     if live_dest.exists() and not (live_dest / "manifest.json").exists() and not (live_dest / "00-START-HERE.md").exists():
@@ -108,15 +199,18 @@ def init_workspace(
             )
 
     window = compute_window(days=days, as_of=as_of, since=since, until=until)
+    if is_multi:
+        ch_desc = ", ".join(c.get("label") or c["source_url"] for c in norm_channels)
+        default_desc = f"Decision-oriented reference library built from multiple sources: {ch_desc}."
+    else:
+        default_desc = f"Decision-oriented reference library built from {norm_channels[0]['source_url']}."
+
     config: Dict[str, Any] = {
         "schema_version": "1.0.0",
         "slug": slug,
         "title": title or slug.upper(),
-        "domain_description": domain_description or f"Decision-oriented reference library built from {source_url}.",
+        "domain_description": domain_description or default_desc,
         "adapter": adapter,
-        "source_url": source_url,
-        "channel_handle": channel_handle,
-        "channel_id": channel_id,
         "include_tabs": tabs,
         "window": window,
         "caption_policy": {
@@ -160,11 +254,27 @@ def init_workspace(
         },
         "expected_source_ids": expected_source_ids or [],
     }
+    if publish_dir_name:
+        config["publish_dir_name"] = publish_dir_name
+    # Preserve legacy single-channel fields when only one channel is configured;
+    # store the channels array cleanly for multi-channel builds so channel 0 is never treated as sole source.
+    if is_multi:
+        config["channels"] = norm_channels
+    else:
+        only = norm_channels[0]
+        config["source_url"] = only["source_url"]
+        config["channel_handle"] = only.get("channel_handle", channel_handle)
+        config["channel_id"] = only.get("channel_id", channel_id)
+        if only.get("expected_source_ids") and not config["expected_source_ids"]:
+            config["expected_source_ids"] = only["expected_source_ids"]
 
     existing_cfg = paths["config"].exists()
     operation = "preview" if preview else ("resume" if resume else ("update" if update else "new"))
 
-    log("init", f"Operation={operation} slug={slug} adapter={adapter}")
+    log("init", f"Operation={operation} slug={slug} adapter={adapter} channels={len(norm_channels)}")
+    if is_multi:
+        for idx, ch in enumerate(norm_channels, start=1):
+            log("init", f"  channel[{idx}]: {ch.get('label') or ch['source_url']} ({ch['source_url']})")
     log("init", f"Frozen window: mode={window['mode']} since={window['since_utc']} until={window['until_utc']} as_of={window['as_of_utc']}")
     log("init", f"Work directory: {paths['workspace']}")
     log("init", f"Target publish path: {live_dest} (live exists={live_dest.exists()})")
@@ -175,7 +285,7 @@ def init_workspace(
 
     if existing_cfg and not (resume or update):
         old_cfg = read_json(paths["config"])
-        if old_cfg.get("window") != config.get("window") or old_cfg.get("source_url") != config.get("source_url"):
+        if old_cfg.get("window") != config.get("window") or _channel_config_signature(old_cfg) != _channel_config_signature(config):
             raise SystemExit(
                 f"[error] Build workspace {paths['base']} already exists with different config. Pass --resume or --update."
             )
@@ -218,7 +328,9 @@ def main(argv: Optional[List[str]] = None) -> None:
     parser.add_argument("--title", default="")
     parser.add_argument("--description", default="")
     parser.add_argument("--adapter", default="youtube_channel", choices=["youtube_channel", "local_transcripts"])
-    parser.add_argument("--channel", required=True, help="Source channel URL or identifier")
+    parser.add_argument("--channel", action="append", default=[], help="Source channel URL (repeatable for multi-channel builds)")
+    parser.add_argument("--channels-file", default=None, help="JSON array or newline-delimited file of channel configs/URLs")
+    parser.add_argument("--publish-dir-name", default=None, help="Optional live folder name decoupled from immutable internal slug")
     parser.add_argument("--handle", default="")
     parser.add_argument("--channel-id", default="")
     parser.add_argument("--days", type=int, default=None)
@@ -240,6 +352,12 @@ def main(argv: Optional[List[str]] = None) -> None:
     parser.add_argument("--update", action="store_true")
     args = parser.parse_args(argv)
 
+    channel_entries: List[Dict[str, Any]] = []
+    if args.channels_file:
+        channel_entries.extend(load_channels_file(Path(args.channels_file)))
+    for url in args.channel:
+        channel_entries.append({"source_url": url})
+
     expected_ids: List[str] = []
     if args.expected_ids_file:
         p = Path(args.expected_ids_file)
@@ -256,9 +374,11 @@ def main(argv: Optional[List[str]] = None) -> None:
         title=args.title or args.slug.upper(),
         domain_description=args.description,
         adapter=args.adapter,
-        source_url=args.channel,
+        source_url=channel_entries[0]["source_url"] if len(channel_entries) == 1 else "",
         channel_handle=args.handle,
         channel_id=args.channel_id,
+        channels=channel_entries if len(channel_entries) > 1 else (channel_entries if args.channels_file else None),
+        publish_dir_name=args.publish_dir_name,
         days=args.days,
         as_of=args.as_of,
         since=args.since,

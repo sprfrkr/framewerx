@@ -65,7 +65,7 @@ BASE_WEAK_QUERY_TOKENS = frozenset({
     "any", "around", "bad", "become", "better", "both", "build", "building",
     "called", "change", "changes", "complete", "concentrate", "conclude", "create",
     "created", "decide", "decision", "decisions", "different", "early", "effort",
-    "even", "every", "everything", "example", "feel", "few", "find", "first",
+    "even", "every", "everything", "example", "explain", "explains", "feel", "few", "find", "first",
     "five", "four", "get", "gets", "getting", "give", "good", "got", "help",
     "hold", "instead", "just", "keep", "keeps", "kept", "know", "less", "like",
     "little", "long", "look", "lot", "lots", "make", "makes", "making", "many",
@@ -73,7 +73,7 @@ BASE_WEAK_QUERY_TOKENS = frozenset({
     "often", "one", "only", "other", "people", "person", "rather", "really",
     "require", "required", "requirement", "requirements", "requires", "requiring",
     "result", "results", "right", "say", "saying", "says", "see", "seem", "seems",
-    "should", "situation", "small", "some", "someone", "something", "start",
+    "should", "show", "shows", "shown", "situation", "small", "some", "someone", "something", "start",
     "starting", "still", "stop", "take", "tell", "thing", "things", "three",
     "time", "times", "too", "two", "use", "used", "useful", "using", "value",
     "values", "very", "want", "wants", "way", "ways", "well", "whether",
@@ -335,6 +335,8 @@ def _format_atom_compact(atom: Dict[str, Any], slug: str, explain: Optional[Dict
             "source_id": atom.get("source_id", ""),
             "source_title": atom.get("source_title", ""),
             "source_date": atom.get("source_date", ""),
+            **({"channel_id": atom["channel_id"]} if atom.get("channel_id") else {}),
+            **({"channel_label": atom["channel_label"]} if atom.get("channel_label") else {}),
             "timestamp_url": first_span.get("timestamp_url", atom.get("source_url", "")),
             "start_sec": first_span.get("start_sec"),
             "end_sec": first_span.get("end_sec"),
@@ -384,14 +386,16 @@ def _load_fallback_data() -> Dict[str, Any]:
 
 
 def _conflicts_for_id(conn: Optional[sqlite3.Connection], atom_id: str, fallback: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
-    """Fetch all reconciliation collisions touching atom_id."""
+    """Fetch all reconciliation collisions touching atom_id, enriching channel participants when present."""
     if conn is not None:
+        atom_cols = {r["name"] for r in conn.execute("PRAGMA table_info(atoms)").fetchall()}
+        has_ch = "channel_label" in atom_cols
         rows = conn.execute("SELECT * FROM reconciliations").fetchall()
         out = []
         for r in rows:
             aids = json.loads(r["atom_ids_json"])
             if atom_id in aids:
-                out.append({
+                rec_obj: Dict[str, Any] = {
                     "id": r["id"],
                     "title": r["title"],
                     "atom_ids": aids,
@@ -400,10 +404,44 @@ def _conflicts_for_id(conn: Optional[sqlite3.Connection], atom_id: str, fallback
                     "resolution_status": r["resolution_status"],
                     "discriminating_evidence": r["discriminating_evidence"],
                     "do_not_average": r["do_not_average"],
-                })
+                }
+                if has_ch and aids:
+                    placeholders = ",".join("?" for _ in aids)
+                    p_rows = conn.execute(
+                        f"SELECT id, channel_label, source_title FROM atoms WHERE id IN ({placeholders})",
+                        tuple(aids),
+                    ).fetchall()
+                    p_map = {pr["id"]: pr for pr in p_rows}
+                    participants = [
+                        {
+                            "id": aid,
+                            "channel_label": (p_map[aid]["channel_label"] if aid in p_map else "") or "",
+                            "source_title": (p_map[aid]["source_title"] if aid in p_map else "") or "",
+                        }
+                        for aid in aids
+                    ]
+                    if any(p["channel_label"] for p in participants):
+                        rec_obj["participants"] = participants
+                out.append(rec_obj)
         return out
     assert fallback is not None
-    return [rec for rec in fallback["recons"] if atom_id in rec.get("atom_ids", [])]
+    out_fb: List[Dict[str, Any]] = []
+    for rec in fallback["recons"]:
+        aids = rec.get("atom_ids", [])
+        if atom_id in aids:
+            rec_obj = dict(rec)
+            participants = [
+                {
+                    "id": aid,
+                    "channel_label": fallback["by_id"].get(aid, {}).get("channel_label", ""),
+                    "source_title": fallback["by_id"].get(aid, {}).get("source_title", ""),
+                }
+                for aid in aids
+            ]
+            if any(p["channel_label"] for p in participants):
+                rec_obj["participants"] = participants
+            out_fb.append(rec_obj)
+    return out_fb
 
 
 def _relations_for_id(conn: Optional[sqlite3.Connection], atom_id: str, fallback: Optional[Dict[str, Any]] = None) -> Dict[str, List[Dict[str, Any]]]:
@@ -466,6 +504,8 @@ def _row_to_atom(conn: sqlite3.Connection, row: sqlite3.Row) -> Dict[str, Any]:
         "source_url": row["source_url"],
         "source_date": row["source_date"],
         "source_title": row["source_title"],
+        "channel_id": row["channel_id"] if "channel_id" in row_keys else "",
+        "channel_label": row["channel_label"] if "channel_label" in row_keys else "",
         "visual_dependency": row["visual_dependency"] if "visual_dependency" in row_keys else "none",
         "visual_anchors": json.loads(row["visual_anchors_json"] or "[]") if "visual_anchors_json" in row_keys else [],
         "media_constraints": json.loads(row["media_constraints_json"] or "[]") if "media_constraints_json" in row_keys else [],
@@ -662,8 +702,10 @@ def _expand_concepts_and_routes(
         c_hits = q_strong & cluster_strong
         c_idf = sum(idf_map.get(s, default_idf) for s in c_hits)
 
-        # Require word-bound exact match, strong single-phrase match, or high-IDF cluster match
-        if exact_hit or (best_phrase_hits >= 2 and best_phrase_idf >= 4.0) or (len(c_hits) >= 2 and c_idf >= 6.0):
+        # Require word-bound exact match, strong single-phrase match (>=2 stems in one alias/symptom),
+        # or high-confidence cluster match (>=3 stems across definition/confused_with) so two scattered
+        # generic words cannot cross-fire an unrelated concept.
+        if exact_hit or (best_phrase_hits >= 2 and best_phrase_idf >= 4.0) or (len(c_hits) >= 3 and c_idf >= 8.5):
             norm_cluster = c_idf / max(1.0, len(cluster_strong) ** 0.25)
             total_c_score = (4.5 if exact_hit else 0.0) + max(best_phrase_idf, norm_cluster)
             scored_concepts.append((total_c_score, exact_hit, c))
@@ -684,12 +726,15 @@ def _expand_concepts_and_routes(
         for h in p_homes:
             home_boosts[h] = max(home_boosts.get(h, 0.0), 1.5 if idx_c == 0 else 0.8)
 
-    # Score each route by best individual prompt + full prompt-cluster IDF overlap
+    # Score each route by best individual prompt + full prompt-cluster IDF overlap.
+    # Exclude ultra-common corpus stems (idf < 1.25) from hit counts so generic domain
+    # words cannot pair with one stray noun to hijack an unrelated route.
     scored_routes: List[Tuple[float, Dict[str, Any]]] = []
     for r in route_rows:
         prompts = [r["title"]] + json.loads(r["example_questions_json"])
         best_p_idf = 0.0
         best_p_hits = 0
+        best_p_dist = 0
         for prompt in prompts:
             r_strong = _strong_stems(prompt)
             if not r_strong:
@@ -697,17 +742,25 @@ def _expand_concepts_and_routes(
             hits = q_strong & r_strong
             if not hits:
                 continue
+            dist_hits = {s for s in hits if idf_map.get(s, default_idf) >= 1.25}
             p_idf = sum(idf_map.get(s, default_idf) for s in hits)
             if p_idf > best_p_idf:
                 best_p_idf = p_idf
                 best_p_hits = len(hits)
+                best_p_dist = len(dist_hits)
 
         r_cluster = _strong_stems(" ".join(prompts))
         r_hits = q_strong & r_cluster
+        r_dist = {s for s in r_hits if idf_map.get(s, default_idf) >= 1.25}
         r_idf = sum(idf_map.get(s, default_idf) for s in r_hits)
-        min_req = 1 if len(q_strong) <= 2 else 2
+        min_req = 1 if len(q_strong) <= 2 else (3 if len(q_strong) >= 7 else 2)
+        cluster_idf_floor = 6.5 if len(q_strong) >= 6 else 5.5
+        best_p_ok = (best_p_dist >= min_req and best_p_idf >= 5.0) or (
+            len(q_strong) >= 7 and best_p_dist >= 2 and (best_p_dist / len(q_strong)) >= 0.35 and best_p_idf >= 6.5
+        )
+        cluster_ok = len(r_dist) >= min_req and r_idf >= cluster_idf_floor
 
-        if (len(r_hits) >= min_req and r_idf >= 5.0) or (best_p_hits >= min_req and best_p_idf >= 4.5):
+        if cluster_ok or best_p_ok:
             rscore = (best_p_idf * 0.6 + r_idf * 0.6) / (max(1.0, len(q_strong)) ** 0.3)
             scored_routes.append((rscore, r))
 
@@ -749,6 +802,7 @@ def _run_search_core(
     motion: Optional[str] = None,
     funding: Optional[str] = None,
     source_id: Optional[str] = None,
+    channel: Optional[str] = None,
     fts_raw: bool = False,
     limit: int = 5,
     offset: int = 0,
@@ -880,6 +934,10 @@ def _run_search_core(
             continue
         if source_id and atom.get("source_id") != source_id:
             continue
+        if channel:
+            ch_q = channel.strip().lower()
+            if atom.get("channel_id", "").lower() != ch_q and atom.get("channel_label", "").lower() != ch_q:
+                continue
         app = atom.get("applicability") or {}
         if stage and app.get("stage") and stage not in app.get("stage", []):
             continue
@@ -943,7 +1001,7 @@ def _run_search_core(
 
     if unfiltered_count > 0 and len(filtered) == 0:
         warnings.append(
-            f"Strict filters hid {unfiltered_count} candidate atom(s); re-run without --kind/--home/--stage/--motion/--funding to inspect."
+            f"Strict filters hid {unfiltered_count} candidate atom(s); re-run without --kind/--home/--stage/--motion/--funding/--channel to inspect."
         )
 
     # Deterministic sort: highest score desc, then ID asc
@@ -962,14 +1020,16 @@ def _run_search_core(
             deferred.append(entry)
     ordered = diverse_ordered + deferred
 
-    # Warn on weak lexical overlap (including long out-of-domain queries that
-    # accidentally hit only 1-2 incidental words with zero concept/route match).
-    min_strong_needed = max(2, (len(strong_q_stems) * 35 + 99) // 100) if len(strong_q_stems) >= 5 else 2
+    # Warn on weak lexical overlap (including long out-of-domain or uncovered-subtopic queries
+    # that accidentally match a few generic tokens or rare outliers with zero concept/route anchor).
+    min_strong_needed = max(2, (len(strong_q_stems) * 45 + 99) // 100) if len(strong_q_stems) >= 5 else 2
+    max_matched_strong = max((e.get("matched_strong", 0) for e in ordered[:3]), default=0)
+    strong_cov = (max_matched_strong / len(strong_q_stems)) if strong_q_stems else 1.0
     if strong_q_stems and not boosts and (
-        not ordered or (
-            max(e.get("matched_strong", 0) for e in ordered[:3]) < min_strong_needed
-            and ordered[0]["total_score"] < 11.5
-        )
+        not ordered
+        or (len(strong_q_stems) >= 4 and max_matched_strong <= 1)
+        or (len(strong_q_stems) >= 6 and max_matched_strong <= 2 and strong_cov < 0.35)
+        or (max_matched_strong < min_strong_needed and ordered[0]["total_score"] < 11.5)
     ):
         warnings.append(
             "Low-confidence lexical match: no domain routes, concepts, or strong multi-term anchors matched; check library scope before citing."
@@ -1009,6 +1069,7 @@ def _run_search_core(
             "motion": motion,
             "funding": funding,
             "source_id": source_id,
+            **({"channel": channel} if channel else {}),
             "limit": limit,
             "offset": offset,
         },
@@ -1033,6 +1094,7 @@ def cmd_search(manifest: Dict[str, Any], conn: Optional[sqlite3.Connection], mod
         motion=args.motion,
         funding=args.funding,
         source_id=args.source,
+        channel=args.channel,
         fts_raw=args.fts_raw,
         limit=args.limit,
         offset=args.offset,
@@ -1175,6 +1237,8 @@ def cmd_evidence(manifest: Dict[str, Any], conn: Optional[sqlite3.Connection], m
                 "source_id": atom["source_id"],
                 "source_title": atom.get("source_title"),
                 "source_date": atom.get("source_date"),
+                **({"channel_id": atom["channel_id"]} if atom.get("channel_id") else {}),
+                **({"channel_label": atom["channel_label"]} if atom.get("channel_label") else {}),
                 "speaker": atom.get("speaker"),
                 "speaker_role": atom.get("speaker_role"),
                 "caption_type": atom.get("caption_type"),
@@ -1207,6 +1271,7 @@ def cmd_brief(manifest: Dict[str, Any], conn: Optional[sqlite3.Connection], mode
         stage=args.stage,
         motion=args.motion,
         funding=args.funding,
+        channel=args.channel,
         limit=args.limit,
         offset=0,
         explain=args.explain,
@@ -1306,7 +1371,8 @@ def format_human(payload: Dict[str, Any]) -> str:
     op = payload.get("operation")
     if op == "evidence":
         for item in payload.get("results", []):
-            lines.append(f"\n{item['qualified_id']} | {item['source_title']} ({item['source_date']}) | speaker={item['speaker']} ({item['speaker_role']}) | caption={item['caption_type']} | type={item['evidence_type']}")
+            ch_tag = f" | channel={item['channel_label']}" if item.get("channel_label") else ""
+            lines.append(f"\n{item['qualified_id']} | {item['source_title']} ({item['source_date']}){ch_tag} | speaker={item['speaker']} ({item['speaker_role']}) | caption={item['caption_type']} | type={item['evidence_type']}")
             for sp in item.get("spans", []):
                 lines.append(f"  [{sp['role']}] {sp['start_sec']}s-{sp['end_sec']}s -> {sp['timestamp_url']}")
                 lines.append(f"  Quote: {sp['quote']}")
@@ -1317,11 +1383,12 @@ def format_human(payload: Dict[str, Any]) -> str:
             lines.append(f"\n- {r['qualified_id']} [{r['status'].upper()}] replaced_by={r.get('replaced_by')} reason={r.get('reason')}")
             continue
         loc = r.get("evidence_locator", {})
+        ch_suffix = f", channel={loc['channel_label']}" if loc.get("channel_label") else ""
         lines.append(f"\n- {r['qualified_id']} [{r['kind']}] ({r['home']}) :: {r['title']}")
         lines.append(f"  Statement: {r['statement']}")
         lines.append(f"  Boundary:  {r['boundary']}")
         lines.append(f"  Test:      {r['operator_test']}")
-        lines.append(f"  Evidence:  {loc.get('timestamp_url')} ({r.get('evidence_type')}, speaker={r.get('speaker_role')})")
+        lines.append(f"  Evidence:  {loc.get('timestamp_url')} ({r.get('evidence_type')}, speaker={r.get('speaker_role')}{ch_suffix})")
         if r.get("visual_anchors"):
             lines.append(f"  Visuals ({r.get('visual_dependency', 'helpful')}):")
             for va in r["visual_anchors"]:
@@ -1339,7 +1406,10 @@ def format_human(payload: Dict[str, Any]) -> str:
     if payload.get("conflicts"):
         lines.append("\nUnresolved / Split Conflicts:")
         for c in payload["conflicts"]:
-            lines.append(f"  ! {c['id']} ({c['resolution_status']}): {c['apparent_tension']} | Split: {c['separating_condition']}")
+            parts = c.get("participants") or []
+            ch_labels = list(dict.fromkeys(p.get("channel_label", "") for p in parts if p.get("channel_label")))
+            vs_tag = f" [{' vs '.join(ch_labels)}]" if ch_labels else ""
+            lines.append(f"  ! {c['id']} ({c['resolution_status']}){vs_tag}: {c['apparent_tension']} | Split: {c['separating_condition']}")
 
     if payload.get("required_facts_and_tests"):
         lines.append("\nRequired Facts & Operator Checks:")
@@ -1374,6 +1444,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_search.add_argument("--motion", default=None)
     p_search.add_argument("--funding", default=None)
     p_search.add_argument("--source", default=None)
+    p_search.add_argument("--channel", default=None, help="Filter by channel_id or channel_label (case-insensitive)")
     p_search.add_argument("--fts-raw", action="store_true")
     p_search.add_argument("--limit", type=int, default=5)
     p_search.add_argument("--offset", type=int, default=0)
@@ -1400,6 +1471,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_brief.add_argument("--stage", default=None)
     p_brief.add_argument("--motion", default=None)
     p_brief.add_argument("--funding", default=None)
+    p_brief.add_argument("--channel", default=None, help="Filter primary results by channel_id or channel_label")
     p_brief.add_argument("--limit", type=int, default=5)
     p_brief.add_argument("--explain", action="store_true")
     p_brief.add_argument("--json", action="store_true")

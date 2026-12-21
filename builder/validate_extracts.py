@@ -384,9 +384,12 @@ def validate_workspace(slug: str, scope: str = "source", workspace_override: Opt
     for atom in all_atoms:
         if atom.get("status") == "active" and (cfg.get("visual_policy") or {}).get("mode", "none") != "none":
             if DEICTIC_VISUAL_RE.search(atom.get("quote", "")) and not atom.get("visual_anchors"):
-                warnings.append(
-                    f"{atom['id']}: quote uses deictic visual wording with no visual_anchors attached; verify whether visual_dependency should be 'required'"
-                )
+                # Allow an explicit visual_audit_note (>= 20 chars) when keyframes were inspected
+                # and confirmed to be talking-head-only (spoken idiom, not pointing at a visual artifact).
+                if len(str(atom.get("visual_audit_note", "")).strip()) < 20:
+                    warnings.append(
+                        f"{atom['id']}: quote uses deictic visual wording with no visual_anchors attached; verify whether visual_dependency should be 'required'"
+                    )
         for link_id in atom.get("implements_insights", []) + atom.get("implemented_by_tactics", []):
             if link_id not in known_ids:
                 all_errors.append(f"{atom['id']}: unresolved inline link '{link_id}'")

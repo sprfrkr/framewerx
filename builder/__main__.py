@@ -17,11 +17,11 @@ from .anchor_extract import anchor_single_extract
 from .common import check_preflight, get_build_paths, read_json, resolve_publish_root
 from .compile_library import compile_to_staged
 from .contact_sheets import generate_all_sheets
-from .discover_youtube import discover_youtube_channel
+from .discover_youtube import discover_youtube_channel, list_channel_candidates
 from .evaluate_reference import evaluate_library
 from .extract_visuals import extract_all_visuals
 from .fetch_transcripts import fetch_all_transcripts
-from .init_framework import init_workspace
+from .init_framework import init_workspace, load_channels_file
 from .next_step import format_next_step_text, inspect_next_step
 from .prepare_extraction_batches import prepare_batches
 from .publish_framework import publish_staged, rollback_live
@@ -35,7 +35,8 @@ def cmd_status(slug: str, dest_root: Optional[Path] = None) -> None:
     paths = get_build_paths(slug)
     ws = paths["workspace"]
     resolved_root = resolve_publish_root(dest_root)
-    live = resolved_root / slug
+    cfg = read_json(paths["config"]) if paths["config"].exists() else {}
+    live = resolved_root / (cfg.get("publish_dir_name") or slug)
     cat_path = ws / "corpus" / "catalog.json"
     staged_man = paths["staged"] / "manifest.json"
     live_man = live / "manifest.json"
@@ -96,7 +97,9 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_init.add_argument("--title", default="")
     p_init.add_argument("--description", default="")
     p_init.add_argument("--adapter", default="youtube_channel", choices=["youtube_channel", "local_transcripts"])
-    p_init.add_argument("--channel", required=True)
+    p_init.add_argument("--channel", action="append", default=[], help="Source channel URL (repeatable for multi-channel builds)")
+    p_init.add_argument("--channels-file", default=None, help="JSON array or newline-delimited file of channel configs/URLs")
+    p_init.add_argument("--publish-dir-name", default=None, help="Optional live folder name decoupled from immutable internal slug")
     p_init.add_argument("--handle", default="")
     p_init.add_argument("--channel-id", default="")
     p_init.add_argument("--days", type=int, default=None)
@@ -121,6 +124,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_disc.add_argument("--slug", required=True)
     p_disc.add_argument("--max-scan", type=int, default=120)
     p_disc.add_argument("--boundary-buffer", type=int, default=8)
+    p_disc.add_argument("--list-candidates", action="store_true", help="Scan tabs non-destructively into reports/candidates.json for video curation")
 
     p_fetch = sub.add_parser("fetch", help="Download and clean English captions + cue offset maps")
     p_fetch.add_argument("--slug", required=True)
@@ -202,6 +206,11 @@ def main(argv: Optional[List[str]] = None) -> None:
         else:
             print(format_next_step_text(info))
     elif args.cmd == "init":
+        channel_entries = []
+        if args.channels_file:
+            channel_entries.extend(load_channels_file(Path(args.channels_file)))
+        for url in args.channel:
+            channel_entries.append({"source_url": url})
         expected_ids: List[str] = []
         if args.expected_ids_file:
             txt = Path(args.expected_ids_file).read_text(encoding="utf-8").strip()
@@ -211,9 +220,11 @@ def main(argv: Optional[List[str]] = None) -> None:
             title=args.title or args.slug.upper(),
             domain_description=args.description,
             adapter=args.adapter,
-            source_url=args.channel,
+            source_url=channel_entries[0]["source_url"] if len(channel_entries) == 1 else "",
             channel_handle=args.handle,
             channel_id=args.channel_id,
+            channels=channel_entries if len(channel_entries) > 1 else (channel_entries if args.channels_file else None),
+            publish_dir_name=args.publish_dir_name,
             days=args.days,
             as_of=args.as_of,
             since=args.since,
@@ -233,7 +244,10 @@ def main(argv: Optional[List[str]] = None) -> None:
             dest_root=dest_opt,
         )
     elif args.cmd == "discover":
-        discover_youtube_channel(args.slug, max_scan=args.max_scan, boundary_buffer=args.boundary_buffer)
+        if args.list_candidates:
+            list_channel_candidates(args.slug, max_scan=args.max_scan)
+        else:
+            discover_youtube_channel(args.slug, max_scan=args.max_scan, boundary_buffer=args.boundary_buffer)
     elif args.cmd == "fetch":
         ids = [s.strip() for s in args.ids.split(",") if s.strip()] or None
         fetch_all_transcripts(args.slug, force=args.force, only_ids=ids)
@@ -271,11 +285,15 @@ def main(argv: Optional[List[str]] = None) -> None:
         scaffold_docs(args.slug, dest_root=dest_opt, force_all=args.force_all)
     elif args.cmd == "verify":
         paths = get_build_paths(args.slug)
-        target = paths["staged"] if args.target == "staged" else (resolve_publish_root(dest_opt) / args.slug)
+        cfg = read_json(paths["config"]) if paths["config"].exists() else {}
+        live_name = cfg.get("publish_dir_name") or args.slug
+        target = paths["staged"] if args.target == "staged" else (resolve_publish_root(dest_opt) / live_name)
         verify_library_dir(target, update_manifest_status=(args.target == "staged"), dest_root=dest_opt)
     elif args.cmd == "evaluate":
         paths = get_build_paths(args.slug)
-        target = paths["staged"] if args.target == "staged" else (resolve_publish_root(dest_opt) / args.slug)
+        cfg = read_json(paths["config"]) if paths["config"].exists() else {}
+        live_name = cfg.get("publish_dir_name") or args.slug
+        target = paths["staged"] if args.target == "staged" else (resolve_publish_root(dest_opt) / live_name)
         evaluate_library(
             args.slug,
             eval_file=Path(args.eval_file),

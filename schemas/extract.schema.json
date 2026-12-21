@@ -162,6 +162,7 @@
             }
           },
           "visual_dependency": {"type": "string", "enum": ["none", "helpful", "required"]},
+          "visual_audit_note": {"type": "string"},
           "visual_anchors": {
             "type": "array",
             "items": {

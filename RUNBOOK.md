@@ -45,14 +45,18 @@ python3 -m builder preflight --visual
   ```bash
   python3 -m builder init --slug acme-growth --channel https://www.youtube.com/@handle --days 70 --as-of 2026-12-18T14:56:00Z
   ```
-- **Optional config flags:** `--dest-root <path>`, `--visual-mode none|storyboard_only|storyboard_plus_keyframes`, `--visual-cues "term1,term2"`, `--weak-tokens "domain1,domain2"`, `--expected-ids-file <file>`.
+- **Optional config flags:** `--dest-root <path>`, `--publish-dir-name <dir>` (decouple live folder name from immutable `slug`), repeatable `--channel <url>` or `--channels-file <json-or-txt>` (multi-channel libraries), `--visual-mode none|storyboard_only|storyboard_plus_keyframes`, `--visual-cues "term1,term2"`, `--weak-tokens "domain1,domain2"`, `--expected-ids-file <file>`.
 - **Note:** All intermediate work, batch plans, temp media/montages, and staging builds live inside `.build/<slug>/` so `<publish-root>/<slug>` is touched **only on verified publication**.
 
 ## Stage 2 — Discover YouTube Inventory
 ```bash
+# Optional non-destructive candidate scan across one or more channels:
+python3 -m builder discover --slug acme-growth --list-candidates
+
+# Freeze catalog.json + source-reconciliation.md:
 python3 -m builder discover --slug acme-growth
 ```
-Resolves canonical `channel_id`, enumerates `/videos` (excluding `/shorts` and `/live` unless configured), cross-checks YouTube RSS, inspects bounded batches via `yt-dlp` with `--socket-timeout 10`, verifies `channel_id` ownership, deduplicates case-sensitive video IDs, and logs exclusions in `corpus/source-reconciliation.md`.
+Resolves canonical `channel_id` and label for every configured channel, enumerates `/videos` (excluding `/shorts` and `/live` unless configured), cross-checks YouTube RSS, enforces per-channel `boundary_buffer` stopping and ownership checks, deduplicates case-sensitive video IDs, records `channel_id`/`channel_label`, and logs exclusions in `corpus/source-reconciliation.md`.
 
 ## Stage 3 — Fetch & Clean Captions
 ```bash

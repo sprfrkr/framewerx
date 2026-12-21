@@ -61,8 +61,59 @@ class FramewerxFeaturesTest(unittest.TestCase):
         """Series labeling relies on optional framework.json rules and generic fallbacks."""
         rules = [{"match_contains": "deep dive", "series": "deep-dives-{year}"}]
         self.assertEqual(infer_series("Weekly Deep Dive: Caching", "2026-12-01", rules), "deep-dives-2026")
+        self.assertEqual(infer_series("Plain Episode", "2026-12-01", rules, channel_label="Acme Lab"), "acme-lab-2026-12-01")
         self.assertEqual(infer_series("Plain Episode", "2026-12-01", rules), "videos-2026-12-01")
         self.assertEqual(infer_series("Undated Episode", "", None), "channel-videos")
+
+    def test_publish_dir_name_decoupled_from_slug(self) -> None:
+        """Optional publish_dir_name publishes and tracks live dir separately from immutable slug."""
+        from builder.common import get_build_paths, read_json, safe_rmtree, write_json_atomic
+        from builder.publish_framework import publish_staged, rollback_live
+
+        demo_mod = _load_demo_module()
+        with tempfile.TemporaryDirectory(prefix="fx_pubdir_") as pub_s:
+            pub_root = Path(pub_s)
+            demo_mod.build_synthetic_demo(dest_root=pub_root, publish=False)
+            paths = get_build_paths("synthetic-demo")
+            cfg = read_json(paths["config"])
+            cfg["publish_dir_name"] = "custom-demo-folder"
+            write_json_atomic(paths["config"], cfg)
+            try:
+                live_dir = publish_staged("synthetic-demo", dest_root=pub_root)
+                self.assertEqual(live_dir.name, "custom-demo-folder")
+                self.assertTrue((live_dir / "manifest.json").exists())
+                nxt = inspect_next_step("synthetic-demo", dest_root=pub_root)
+                self.assertEqual(nxt["stage"], "done")
+                publish_staged("synthetic-demo", dest_root=pub_root)
+                rb_dir = rollback_live("synthetic-demo", dest_root=pub_root)
+                self.assertEqual(rb_dir, live_dir)
+            finally:
+                safe_rmtree(paths["base"])
+
+    def test_visual_audit_note_suppresses_deictic_warning_only_when_detailed(self) -> None:
+        """validate_workspace suppresses talking-head deictic warnings only with >=20 char visual_audit_note."""
+        from builder.common import get_build_paths, read_json, safe_rmtree, write_json_atomic
+        from builder.validate_extracts import validate_workspace
+
+        demo_mod = _load_demo_module()
+        demo_mod.build_synthetic_demo(publish=False)
+        paths = get_build_paths("synthetic-demo")
+        ext_path = paths["workspace"] / "insights" / "extracts" / "demo_01.json"
+        try:
+            ext = read_json(ext_path)
+            ext["atoms"][1]["visual_dependency"] = "none"
+            ext["atoms"][1]["visual_anchors"] = []
+            ext["atoms"][1].pop("visual_audit_note", None)
+            write_json_atomic(ext_path, ext)
+            rep_warn = validate_workspace("synthetic-demo", scope="source")
+            self.assertTrue(any("deictic visual wording" in w for w in rep_warn["warnings"]))
+
+            ext["atoms"][1]["visual_audit_note"] = "Inspected kf_001.jpg; talking head only, spoken idiom with no chart."
+            write_json_atomic(ext_path, ext)
+            rep_ok = validate_workspace("synthetic-demo", scope="source")
+            self.assertFalse(any("deictic visual wording" in w for w in rep_ok["warnings"]))
+        finally:
+            safe_rmtree(paths["base"])
 
     def test_visual_cue_regex_merges_custom_terms(self) -> None:
         """Domain-neutral deictic core matches generic cues and accepts optional extra terms."""

@@ -234,8 +234,12 @@ def _render_routers(staged: Path, routes_doc: Dict[str, Any]) -> int:
     return count
 
 
-def _render_reconciliation_md(staged: Path, recons: List[Dict[str, Any]]) -> None:
-    """Render insights/reconciliation.md from insights/reconciliation.jsonl."""
+def _render_reconciliation_md(
+    staged: Path,
+    recons: List[Dict[str, Any]],
+    atom_meta_by_id: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> None:
+    """Render insights/reconciliation.md from insights/reconciliation.jsonl with channel attribution."""
     lines = [
         "# Reconciliation",
         "",
@@ -246,12 +250,28 @@ def _render_reconciliation_md(staged: Path, recons: List[Dict[str, Any]]) -> Non
     if not recons:
         lines.append("No cross-claim collisions recorded yet.")
     else:
+        meta_map = atom_meta_by_id or {}
         for r in recons:
-            ids_str = ", ".join(f"`{i}`" for i in r["atom_ids"])
+            formatted_claims: List[str] = []
+            involved_channels: List[str] = []
+            for aid in r["atom_ids"]:
+                am = meta_map.get(aid, {})
+                ch_lbl = str(am.get("channel_label") or "").strip()
+                if ch_lbl:
+                    formatted_claims.append(f"`{aid}` ({ch_lbl})")
+                    if ch_lbl not in involved_channels:
+                        involved_channels.append(ch_lbl)
+                else:
+                    formatted_claims.append(f"`{aid}`")
+            ids_str = ", ".join(formatted_claims)
             lines.extend([
                 f"## {r['id']} — {r['title']}",
                 "",
                 f"- **Claims:** {ids_str}",
+            ])
+            if len(involved_channels) > 1:
+                lines.append(f"- **Channels involved:** {' vs '.join(involved_channels)} (`cross-channel`)")
+            lines.extend([
                 f"- **Resolution status:** `{r['resolution_status']}`",
                 f"- **Apparent tension:** {r['apparent_tension']}",
                 f"- **Separating condition:** {r['separating_condition']}",
@@ -293,6 +313,8 @@ def _build_sqlite_db(
         CREATE TABLE sources (
             source_id TEXT PRIMARY KEY,
             kind TEXT NOT NULL,
+            channel_id TEXT DEFAULT '',
+            channel_label TEXT DEFAULT '',
             title TEXT NOT NULL,
             url TEXT NOT NULL,
             published_date TEXT NOT NULL,
@@ -313,6 +335,8 @@ def _build_sqlite_db(
         CREATE TABLE atoms (
             id TEXT PRIMARY KEY,
             source_id TEXT NOT NULL REFERENCES sources(source_id),
+            channel_id TEXT DEFAULT '',
+            channel_label TEXT DEFAULT '',
             kind TEXT NOT NULL,
             status TEXT NOT NULL,
             revision INTEGER NOT NULL,
@@ -472,6 +496,7 @@ def _build_sqlite_db(
 
         CREATE INDEX idx_atoms_home_kind ON atoms(home, kind);
         CREATE INDEX idx_atoms_source ON atoms(source_id);
+        CREATE INDEX idx_atoms_channel ON atoms(channel_id);
         CREATE INDEX idx_links_to ON atom_links(to_id, from_id);
         CREATE INDEX idx_facets_kv ON atom_facets(facet_key, facet_value);
         CREATE INDEX idx_atom_visuals_atom ON atom_visuals(atom_id);
@@ -506,13 +531,14 @@ def _build_sqlite_db(
         conn.execute(
             """
             INSERT INTO sources(
-                source_id, kind, title, url, published_date, series, duration_seconds,
+                source_id, kind, channel_id, channel_label, title, url, published_date, series, duration_seconds,
                 word_count, cue_count, local_path, cues_path, caption_type, caption_lang,
                 fetch_status, gap_reason, raw_sha256, clean_sha256
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                s["id"], s["kind"], s["title"], s["url"], s["date"], s.get("series"),
+                s["id"], s["kind"], s.get("channel_id", ""), s.get("channel_label", ""),
+                s["title"], s["url"], s["date"], s.get("series"),
                 s.get("duration_seconds"), s.get("word_count"), s.get("cue_count"),
                 s.get("local_path"), s.get("cues_path"), s.get("caption_type"),
                 s.get("caption_lang"), s["fetch_status"], s.get("gap_reason"),
@@ -550,16 +576,17 @@ def _build_sqlite_db(
         conn.execute(
             """
             INSERT INTO atoms(
-                id, source_id, kind, status, revision, title, home, secondary_tags_json,
+                id, source_id, channel_id, channel_label, kind, status, revision, title, home, secondary_tags_json,
                 statement, nuance, boundary, mechanism, operator_test, quote, evidence_type,
                 speaker, speaker_role, caption_type, evidence_group, sequence_group_json,
                 numbers_json, question_phrases_json, aliases_json, concepts_json,
                 applicability_json, source_url, source_date, source_title,
                 visual_dependency, visual_anchors_json, media_constraints_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                a["id"], a["source_id"], a["kind"], a["status"], a.get("revision", 1),
+                a["id"], a["source_id"], a.get("channel_id", ""), a.get("channel_label", ""),
+                a["kind"], a["status"], a.get("revision", 1),
                 a["title"], a["home"], json.dumps(a.get("secondary_tags", []), ensure_ascii=False),
                 a["statement"], a.get("nuance", ""), a["boundary"], a["mechanism"],
                 a["operator_test"], a["quote"], a["evidence_type"], a.get("speaker", ""),
@@ -801,6 +828,10 @@ def compile_to_staged(slug: str) -> Dict[str, Any]:
                 "source_title": ext["source_title"],
                 "caption_type": atom.get("caption_type") or smeta.get("caption_type") or "auto",
             }
+            if smeta.get("channel_id"):
+                enriched["channel_id"] = smeta["channel_id"]
+            if smeta.get("channel_label"):
+                enriched["channel_label"] = smeta["channel_label"]
             if atom.get("status") == "active":
                 active_atoms.append(enriched)
             else:
@@ -861,7 +892,8 @@ def compile_to_staged(slug: str) -> Dict[str, Any]:
     write_jsonl_atomic(staged / "insights" / "relations.jsonl", merged_relations)
     write_jsonl_atomic(staged / "insights" / "patterns.jsonl", patterns)
     write_jsonl_atomic(staged / "insights" / "reconciliation.jsonl", recons)
-    _render_reconciliation_md(staged, recons)
+    atom_meta_by_id = {a["id"]: a for a in active_atoms}
+    _render_reconciliation_md(staged, recons, atom_meta_by_id=atom_meta_by_id)
     _render_taxonomy(staged, active_atoms, cat_blurbs, sub_blurbs)
     route_count = _render_routers(staged, routes_doc)
 
@@ -923,6 +955,8 @@ def compile_to_staged(slug: str) -> Dict[str, Any]:
         "counts": counts,
         "release_status": "staged",
     }
+    if catalog.get("channels"):
+        manifest["channels"] = catalog["channels"]
     write_json_atomic(staged / "manifest.json", manifest)
 
     # Build fresh SQLite FTS5 index from canonical staged data

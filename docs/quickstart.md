@@ -48,7 +48,10 @@ framewerx prepare --slug acme-growth
 framewerx next --slug acme-growth
 ```
 
-### Curated Video Lists & Custom Domain Config
+### Multi-Channel, Curated Lists & Custom Domain Config
+- Pass repeatable `--channel <url>` flags or `--channels-file channels.json` to combine multiple YouTube channels into one library with per-channel ownership checks, `boundary_buffer` stopping, `--channel` query filtering, and cross-channel conflict attribution.
+- Run `framewerx discover --slug <slug> --list-candidates` to scan tabs non-destructively into `.build/<slug>/reports/candidates.{json,md}` before curating `expected_source_ids`.
+- Use `--publish-dir-name <folder>` to decouple the published directory name from the immutable `<slug>` prefix used in citations.
 - Use `--expected-ids-file ids.txt` with `window.mode == "all"` to target a curated list instead of scanning a channel's full back catalog.
 - Use `--visual-cues "diagram,chart,slider"` to add domain-specific deictic terms for keyframe extraction.
 - Use `--weak-tokens "startup,product"` to tune low-confidence query gating for domain-generic words.

@@ -20,7 +20,8 @@ def inspect_next_step(slug: str, dest_root: Optional[Path] = None) -> Dict[str, 
     ws = paths["workspace"]
     cfg_path = paths["config"]
     resolved_root = resolve_publish_root(dest_root)
-    live_dir = resolved_root / slug
+    cfg_preview = read_json(cfg_path) if cfg_path.exists() else {}
+    live_dir = resolved_root / (cfg_preview.get("publish_dir_name") or slug)
 
     if not cfg_path.exists():
         return {

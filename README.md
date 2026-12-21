@@ -20,6 +20,7 @@
 ### What Makes It Different
 
 - **Zero runtime Python dependencies** — Runs on Python 3.10+ stdlib and built-in SQLite FTS5. No vector DB, no server, no API key inside generated libraries.
+- **Single or multi-channel corpora** — Pass repeatable `--channel` flags or `--channels-file`, preview candidates with `discover --list-candidates`, filter searches with `--channel`, and keep cross-channel conflicts attributed rather than averaged.
 - **Built for decisions, not loose snippets** — Every claim carries `kind`, `statement`, `boundary`, `mechanism`, `operator_test`, `speaker_role`, exact verbatim `quote`, and clickable timestamp URL.
 - **Multimodal when video matters** — Opt-in storyboard sprite sheets, targeted keyframes, 3×3 contact sheets, optional OCR hints, and spoken-vs-screen discrepancy tracking.
 - **Honest about disagreement & scope** — Splits conflicting claims instead of averaging them, flags out-of-domain queries with `Low-confidence lexical match`, and ships negative-control evaluations.
